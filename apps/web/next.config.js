@@ -24,6 +24,38 @@ function apiOrigin() {
     return configured ? new URL(configured).origin : "";
 }
 
+/**
+ * PostHog is served from this origin under `/relay` so blockers that match
+ * posthog.com hostnames leave it alone. The browser SDK uses the same path.
+ */
+const posthogPath = "/relay";
+
+function posthogAssetHost(host) {
+    return host.replace(/^(us|eu)\.i\./, "$1-assets.i.");
+}
+
+function posthogRewrites() {
+    const configured = process.env.NEXT_PUBLIC_POSTHOG_HOST;
+    if (!configured) {
+        return [];
+    }
+    const { protocol, host, origin } = new URL(configured);
+    const assets = `${protocol}//${posthogAssetHost(host)}`;
+    return [
+        { source: `${posthogPath}/static/:path*`, destination: `${assets}/static/:path*` },
+        { source: `${posthogPath}/array/:path*`, destination: `${assets}/array/:path*` },
+        { source: `${posthogPath}/:path*`, destination: `${origin}/:path*` },
+    ];
+}
+
+function sessionRewrites() {
+    if (!serverUrl) {
+        return [];
+    }
+    const target = serverUrl.replace(/\/+$/, "");
+    return [{ source: "/api/sessions/:path*", destination: `${target}/api/sessions/:path*` }];
+}
+
 const viewerPolicy = [
     "default-src 'self'",
     `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${dev ? " 'unsafe-eval'" : ""}`,
@@ -54,12 +86,10 @@ const nextConfig = {
             ],
         }));
     },
+    // PostHog's endpoints rely on trailing slashes, so Next must not strip them.
+    skipTrailingSlashRedirect: true,
     async rewrites() {
-        if (!serverUrl) {
-            return [];
-        }
-        const target = serverUrl.replace(/\/+$/, "");
-        return [{ source: "/api/sessions/:path*", destination: `${target}/api/sessions/:path*` }];
+        return [...posthogRewrites(), ...sessionRewrites()];
     },
 };
 
