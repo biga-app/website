@@ -4,7 +4,13 @@ import { Button } from "@biga/ui/components/button";
 import { ToggleGroup, ToggleGroupItem } from "@biga/ui/components/toggle-group";
 import { Typography } from "@biga/ui/components/typography";
 import { RotateCcwIcon } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion, type MotionValue } from "motion/react";
+import {
+  AnimatePresence,
+  motion,
+  useReducedMotion,
+  type MotionValue,
+} from "motion/react";
+import posthog from "posthog-js";
 
 import { CHAPTERS } from "@/components/home/chapters";
 
@@ -32,8 +38,14 @@ function Caption({ index }: { index: number }) {
 
 function Progress({ progress }: { progress: MotionValue<number> }) {
   return (
-    <div aria-hidden className="bg-border h-0.5 w-full overflow-hidden rounded-full">
-      <motion.div style={{ scaleX: progress }} className="bg-brand h-full origin-left" />
+    <div
+      aria-hidden
+      className="bg-border h-0.5 w-full overflow-hidden rounded-full"
+    >
+      <motion.div
+        style={{ scaleX: progress }}
+        className="bg-brand h-full origin-left"
+      />
     </div>
   );
 }
@@ -59,13 +71,22 @@ export function TourDock({
             aria-label="Tour"
             value={[CHAPTERS[active]!.id]}
             onValueChange={([next]) => {
-              const index = CHAPTERS.findIndex((chapter) => chapter.id === next);
-              if (index !== -1) onSelect(index);
+              const index = CHAPTERS.findIndex(
+                (chapter) => chapter.id === next,
+              );
+              if (index === -1) return;
+              posthog.capture("demo_tour_chapter_selected", { chapter: next });
+              onSelect(index);
             }}
             className="h-9 w-max"
           >
             {CHAPTERS.map(({ id, label, icon: Icon }) => (
-              <ToggleGroupItem key={id} value={id} aria-label={label} className="gap-1.5 px-3 text-[13px]">
+              <ToggleGroupItem
+                key={id}
+                value={id}
+                aria-label={label}
+                className="gap-1.5 px-3 text-[13px]"
+              >
                 <Icon />
                 <span className="max-sm:sr-only">{label}</span>
               </ToggleGroupItem>
@@ -82,7 +103,10 @@ export function TourDock({
             You&apos;re driving · Resume tour
           </Button>
         ) : (
-          <span className="text-muted-foreground font-mono text-xs tabular-nums" translate="no">
+          <span
+            className="text-muted-foreground font-mono text-xs tabular-nums"
+            translate="no"
+          >
             {active + 1} / {CHAPTERS.length}
           </span>
         )}
