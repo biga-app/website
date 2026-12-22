@@ -92,7 +92,8 @@ function useEarlierHistory() {
     const runtime = useRuntime();
     const { history } = runtime.stores;
     const oldest = useStoreValue(history, (state) => state.checkpoints[0]?.seq ?? 0);
-    const [exhausted, setExhausted] = useState(false);
+    const [floor, setFloor] = useState<number | null>(null);
+    const exhausted = floor !== null && oldest <= floor;
     const [loading, setLoading] = useState(false);
 
     const load = useCallback(() => {
@@ -101,10 +102,10 @@ function useEarlierHistory() {
         runtime.api
             .getCheckpoints(runtime.sessionId, { before: oldest, limit: EARLIER_PAGE })
             .then((page) => {
-                if (page.length < EARLIER_PAGE) setExhausted(true);
+                if (page.length < EARLIER_PAGE) setFloor(Math.min(oldest, ...page.map((summary) => summary.seq)));
                 history.getState().prepend(page);
             })
-            .catch(() => setExhausted(true))
+            .catch(() => setFloor(oldest))
             .finally(() => setLoading(false));
     }, [loading, exhausted, oldest, runtime, history]);
 

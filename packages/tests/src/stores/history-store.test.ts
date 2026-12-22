@@ -24,6 +24,20 @@ test("a resync adds only newer summaries and keeps what is cached", () => {
     assert.equal(store.getState().loaded.get(2), initial);
 });
 
+test("a resync that skipped checkpoints starts over from the newest page, leaving no hole", () => {
+    const store = createHistoryStore();
+    const initial = makeCheckpoint(2);
+    store.getState().hydrate([makeSummary(1), makeSummary(2)], "initial", initial);
+    store.getState().select(2);
+    store.getState().hydrate([makeSummary(8), makeSummary(9)], "resync", null);
+    assert.deepEqual(seqs(store), [8, 9]);
+    assert.equal(store.getState().newWhileBrowsing, 7);
+    assert.equal(store.getState().selectedSeq, 2);
+    assert.equal(store.getState().loaded.get(2), initial);
+    store.getState().prepend([makeSummary(7), makeSummary(6), makeSummary(5), makeSummary(4), makeSummary(3), makeSummary(2), makeSummary(1)]);
+    assert.deepEqual(seqs(store), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+});
+
 test("a resync with nothing new leaves the state object untouched", () => {
     const store = createHistoryStore();
     store.getState().hydrate([makeSummary(1)], "initial", null);

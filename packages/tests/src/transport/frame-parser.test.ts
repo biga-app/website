@@ -47,6 +47,18 @@ test("a frame is not released until all of it has arrived", () => {
     assert.equal(parser.push(bytes.slice(bytes.length - 1)).length, 1);
 });
 
+test("a frame far larger than the buffer kept between frames parses, and so does what follows it", () => {
+    const large = Uint8Array.from({ length: 3 * 1024 * 1024 }, (_, index) => index % 251);
+    const bytes = new Uint8Array([...delimited(payloads[0] as Uint8Array), ...delimited(large), ...delimited(payloads[1] as Uint8Array)]);
+    const chunks: Uint8Array[] = [];
+    for (let at = 0; at < bytes.length; at += 16_000) chunks.push(bytes.slice(at, at + 16_000));
+    const frames = parseAll(chunks);
+    assert.equal(frames.length, 3);
+    assert.deepEqual(frames[0], payloads[0]);
+    assert.equal(Buffer.compare(frames[1] as Uint8Array, large), 0);
+    assert.deepEqual(frames[2], payloads[1]);
+});
+
 test("an empty frame is a frame", () => {
     assert.deepEqual(parseAll([new Uint8Array([0])]), [new Uint8Array(0)]);
 });

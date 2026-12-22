@@ -42,9 +42,10 @@ export function createHistoryStore() {
                     if (reason === "resync") {
                         const added = newer(state, summaries);
                         if (added.length === 0) return state;
+                        const missed = newestSeq(added) - newestSeq(state.checkpoints);
                         return {
-                            checkpoints: [...state.checkpoints, ...added],
-                            newWhileBrowsing: state.selectedSeq === null ? 0 : state.newWhileBrowsing + added.length,
+                            checkpoints: missed > added.length ? added : [...state.checkpoints, ...added],
+                            newWhileBrowsing: state.selectedSeq === null ? 0 : state.newWhileBrowsing + missed,
                         };
                     }
                     return {

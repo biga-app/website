@@ -62,7 +62,7 @@ export function Timeline({ onPicked }: { onPicked?: () => void }) {
     const { view, activeFile, openCheckpoint, showLive } = useViewerView();
     const now = useNow();
     const parentRef = useRef<HTMLDivElement>(null);
-    const [exhausted, setExhausted] = useState(false);
+    const [floor, setFloor] = useState<number | null>(null);
     const fetching = useRef(false);
 
     const rows = useMemo(() => buildRows(checkpoints, selectedSeq, selected, view.type === "checkpoint" ? activeFile : null), [checkpoints, selectedSeq, selected, view.type, activeFile]);
@@ -81,16 +81,17 @@ export function Timeline({ onPicked }: { onPicked?: () => void }) {
     }, [rows, virtualizer]);
 
     const oldest = checkpoints[0]?.seq ?? 0;
+    const exhausted = floor !== null && oldest <= floor;
     useEffect(() => {
         if (exhausted || fetching.current || oldest <= 0 || lastVisible < rows.length - 4) return;
         fetching.current = true;
         runtime.api
             .getCheckpoints(runtime.sessionId, { before: oldest, limit: PAGE })
             .then((page) => {
-                if (page.length < PAGE) setExhausted(true);
+                if (page.length < PAGE) setFloor(Math.min(oldest, ...page.map((summary) => summary.seq)));
                 history.getState().prepend(page);
             })
-            .catch(() => setExhausted(true))
+            .catch(() => setFloor(oldest))
             .finally(() => {
                 fetching.current = false;
             });
